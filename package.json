@@ -1,0 +1,1 @@
+{"name": "smart-money-tracker", "version": "1.0.0", "description": "聰明錢追蹤：比特幣大額轉帳路徑、恐懼貪婪指標、減半倒數", "scripts": {"sync": "cap sync", "open:android": "cap open android"}, "dependencies": {"@capacitor/android": "^6.0.0", "@capacitor/core": "^6.0.0"}, "devDependencies": {"@capacitor/cli": "^6.0.0", "@capacitor/assets": "^3.0.0"}}
