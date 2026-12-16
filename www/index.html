@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>聰明錢追蹤 · BTC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0e14; --panel:#111722; --panel2:#161e2d; --line:#22304a;
+  --ink:#e8eef7; --mut:#8fa1ba; --dim:#5d6f88;
+  --btc:#f7931a; --up:#2ebd85; --down:#f6465d; --blue:#4da3ff; --vio:#9b7bff;
+  --nav-h:64px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Noto Sans TC",-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+  padding-bottom:calc(var(--nav-h) + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 12px)}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--blue)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 14px}
+
+/* status strip */
+.strip{position:sticky;top:0;z-index:30;background:rgba(10,14,20,.92);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line)}
+.strip-in{display:flex;align-items:center;gap:8px 14px;padding:10px 0;flex-wrap:wrap}
+@media(max-width:560px){.updated{display:none}.brand{font-size:15px}.stat{font-size:12px}.stat b{font-size:13px}}
+.brand{font-weight:900;font-size:17px;white-space:nowrap}
+.brand b{color:var(--btc)}
+.stat{white-space:nowrap;font-size:13px;color:var(--mut)}
+.stat b{color:var(--ink);font-size:15px}
+.chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.refresh{margin-left:auto;flex:none;background:var(--panel2);border:1px solid var(--line);
+  border-radius:10px;padding:8px 14px;min-height:38px;font-size:13px;font-weight:700}
+.refresh:active{background:#1d2940}
+.updated{font-size:11px;color:var(--dim);white-space:nowrap}
+
+main{padding-top:16px}
+.view{display:none}
+.view.on{display:block}
+h2{font-size:20px;margin:2px 0 4px;font-weight:900}
+.sub{color:var(--mut);font-size:13px;margin:0 0 14px;line-height:1.6}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+@media(min-width:760px){.grid{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.kpi .k{font-size:12px;color:var(--mut)}
+.kpi .v{font-size:21px;font-weight:900;margin-top:3px}
+.kpi .d{font-size:12px;color:var(--dim);margin-top:2px}
+
+/* smart money */
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.seg button{background:none;border:0;padding:9px 13px;min-height:40px;font-size:13px;font-weight:700;color:var(--mut)}
+.seg button.on{background:var(--btc);color:#1a1206}
+.btn{background:var(--btc);color:#1a1206;border:0;border-radius:11px;padding:10px 16px;
+  min-height:42px;font-weight:900;font-size:14px}
+.btn:disabled{opacity:.55}
+.btn.ghost{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+.live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--up);margin-right:6px;
+  animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+@media(prefers-reduced-motion:reduce){.live-dot{animation:none}}
+.search{display:flex;gap:8px;margin-bottom:12px}
+.search input{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:11px;
+  padding:11px 13px;min-height:44px;font-size:14px}
+.search input::placeholder{color:var(--dim)}
+.note{font-size:12px;color:var(--dim);line-height:1.7}
+.note b{color:var(--mut)}
+.tx{display:block;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);
+  border-radius:14px;padding:13px 15px;margin-bottom:9px}
+.tx:active{background:var(--panel2)}
+.tx-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tx-amt{font-size:20px;font-weight:900}
+.tx-amt span{color:var(--btc);font-size:13px}
+.tx-usd{color:var(--mut);font-size:13px}
+.tx-time{margin-left:auto;color:var(--dim);font-size:12px;white-space:nowrap}
+.tx-path{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--mut);
+  overflow:hidden;white-space:nowrap}
+.tx-path .addr{overflow:hidden;text-overflow:ellipsis}
+.tx-path .arrow{color:var(--btc);flex:none;font-weight:900}
+.tag{flex:none;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;
+  background:#1d2940;color:var(--blue)}
+.tag.warn{background:#3a2410;color:var(--btc)}
+.tag.live{background:#0f2e22;color:var(--up)}
+.empty{color:var(--mut);text-align:center;padding:28px 12px;font-size:14px;line-height:1.7}
+
+/* address panel */
+.addr-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.addr-head .a{word-break:break-all;font-size:14px;font-weight:700}
+.trail{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--dim);margin-bottom:10px}
+.trail button{background:var(--panel2);border:1px solid var(--line);border-radius:999px;
+  padding:5px 11px;min-height:32px;color:var(--mut);font-size:12px}
+
+/* path modal */
+.sheet{position:fixed;inset:0;z-index:60;background:rgba(4,6,10,.72);display:none}
+.sheet.on{display:block}
+.sheet-in{position:absolute;left:0;right:0;bottom:0;top:4%;background:var(--bg);
+  border-top:1px solid var(--line);border-radius:20px 20px 0 0;overflow-y:auto;
+  padding:16px 14px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+@media(min-width:760px){.sheet-in{left:50%;right:auto;width:860px;transform:translateX(-50%);
+  top:4%;bottom:4%;border:1px solid var(--line);border-radius:20px}}
+.sheet-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:6px}
+.sheet-head h3{margin:0;font-size:19px;font-weight:900}
+.close{margin-left:auto;flex:none;background:var(--panel2);border:1px solid var(--line);
+  width:40px;height:40px;border-radius:11px;font-size:17px}
+.flow{display:grid;grid-template-columns:1fr;gap:10px;margin:14px 0}
+@media(min-width:700px){.flow{grid-template-columns:1fr 92px 1fr;align-items:start}}
+.flow h4{margin:0 0 8px;font-size:13px;color:var(--mut)}
+.node{position:relative;display:block;width:100%;text-align:left;background:var(--panel);
+  border:1px solid var(--line);border-radius:11px;padding:9px 12px;margin-bottom:7px;overflow:hidden;min-height:44px}
+.node .fill{position:absolute;inset:0;right:auto;background:rgba(247,147,26,.14)}
+.node.out .fill{background:rgba(77,163,255,.15)}
+.node .row{position:relative;display:flex;gap:8px;align-items:baseline}
+.node .a{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut)}
+.node .v{margin-left:auto;font-weight:900;font-size:14px;white-space:nowrap}
+.node .pct{font-size:11px;color:var(--dim);white-space:nowrap}
+.mid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  color:var(--btc);font-weight:900;text-align:center;padding:6px 0}
+.mid .big{font-size:26px;line-height:1}
+.mid .lbl{font-size:11px;color:var(--dim);font-weight:500;line-height:1.5}
+.meta{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin:12px 0}
+@media(min-width:700px){.meta{grid-template-columns:repeat(4,1fr)}}
+
+/* sentiment */
+.gauge-wrap{text-align:center;padding:6px 0 0}
+.gauge-val{font-size:64px;font-weight:900;line-height:1;margin-top:-58px}
+.gauge-cls{font-size:19px;font-weight:900;margin-top:4px}
+.gauge-date{color:var(--dim);font-size:12px;margin-top:4px}
+.cmp{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.cmp .kpi{text-align:center}
+.zones{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chart{width:100%;height:auto;display:block}
+
+/* halving */
+.count{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:14px 0}
+.count .cell{background:var(--panel2);border:1px solid var(--line);border-radius:14px;
+  padding:14px 4px;text-align:center}
+.count .n{font-size:34px;font-weight:900;line-height:1}
+.count .u{font-size:12px;color:var(--mut);margin-top:5px}
+@media(min-width:760px){.count .n{font-size:48px}}
+.bar{height:14px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#b96a0e,var(--btc));border-radius:999px}
+.bar-lbl{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:7px;flex-wrap:wrap;gap:6px}
+.tl{position:relative;margin:6px 0 0 8px;padding-left:22px;border-left:2px solid var(--line)}
+.tl-item{position:relative;padding:10px 0}
+.tl-item::before{content:"";position:absolute;left:-29px;top:16px;width:12px;height:12px;border-radius:50%;
+  background:var(--dim);border:2px solid var(--bg)}
+.tl-item.done::before{background:var(--btc)}
+.tl-item.next::before{background:var(--up);box-shadow:0 0 0 5px rgba(46,189,133,.18)}
+.tl-item .when{font-weight:900;font-size:15px}
+.tl-item .what{color:var(--mut);font-size:13px;margin-top:2px;line-height:1.6}
+.tl-item .rw{color:var(--btc);font-weight:900}
+
+/* bottom nav */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:50;background:rgba(13,18,28,.96);
+  backdrop-filter:blur(10px);border-top:1px solid var(--line);
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+nav .in{max-width:1080px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr)}
+nav button{background:none;border:0;min-height:var(--nav-h);color:var(--dim);
+  font-size:13px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+nav button .ic{font-size:20px;line-height:1}
+nav button.on{color:var(--btc)}
+.err{color:var(--down);font-size:13px;margin:8px 0}
+</style>
+</head>
+<body>
+
+<header class="strip"><div class="wrap strip-in">
+  <div class="brand"><b>₿</b> 聰明錢追蹤</div>
+  <div class="stat">BTC <b class="mono" id="h-price">—</b></div>
+  <div class="stat">區塊 <b class="mono" id="h-height">—</b></div>
+  <span class="chip" id="h-fng">恐懼貪婪 —</span>
+  <span class="updated" id="h-updated"></span>
+  <button class="refresh" id="btn-refresh" type="button">↻ 更新</button>
+</div></header>
+
+<main class="wrap">
+
+<!-- 聰明錢 -->
+<section class="view on" id="view-smart">
+  <h2>比特幣大額移轉</h2>
+  <p class="sub">追蹤鏈上大額 BTC 轉帳的來源與去向。點任一筆看完整移轉路徑，再點路徑上的地址就能往下一跳追。</p>
+
+  <div class="grid">
+    <div class="kpi"><div class="k">掃描區塊</div><div class="v mono" id="k-block">—</div><div class="d" id="k-block-d">—</div></div>
+    <div class="kpi"><div class="k">≥10 BTC 交易</div><div class="v mono" id="k-big">—</div><div class="d" id="k-big-d">—</div></div>
+    <div class="kpi"><div class="k">最大單筆</div><div class="v mono" id="k-max">—</div><div class="d" id="k-max-d">—</div></div>
+    <div class="kpi"><div class="k">即時監聽</div><div class="v mono" id="k-live">0</div><div class="d"><span class="live-dot"></span>未確認交易掃描中</div></div>
+  </div>
+
+  <div class="toolbar">
+    <div class="seg" id="seg-thr" role="group" aria-label="金額門檻">
+      <button type="button" data-thr="0" class="on">全部</button>
+      <button type="button" data-thr="10">≥10</button>
+      <button type="button" data-thr="50">≥50</button>
+      <button type="button" data-thr="100">≥100 BTC</button>
+    </div>
+    <button class="btn" id="btn-scan" type="button">掃描最新區塊</button>
+    <span class="note" id="scan-note">掃描會下載整個區塊資料（約數 MB）</span>
+  </div>
+  <p class="err" id="smart-err" hidden></p>
+
+  <form class="search" id="search-form">
+    <input id="search-input" type="text" autocomplete="off" spellcheck="false"
+      placeholder="貼上 BTC 地址或交易 ID（txid）追蹤路徑" aria-label="BTC 地址或交易 ID">
+    <button class="btn ghost" type="submit">查詢</button>
+  </form>
+
+  <div id="addr-panel"></div>
+  <div id="live-list"></div>
+  <div id="whale-list"></div>
+
+  <p class="note" style="margin-top:16px">
+    <b>資料來源與限制：</b>大額清單來自掃描最新區塊（blockchain.info 原始區塊）與 mempool.space 未確認交易即時監聽。
+    免費公開來源沒有交易所地址標籤庫，所以這裡不標「幣安流入」這類身分，只呈現真實地址與金額；
+    型態標籤（歸集／批次出金等）是依輸入輸出結構推測，不代表地址身分。要做交易所流入流出標示，需接 Whale Alert／Arkham 等付費標籤 API。
+  </p>
+</section>
+
+<!-- 情緒 -->
+<section class="view" id="view-sentiment">
+  <h2>恐懼與貪婪指數</h2>
+  <p class="sub">alternative.me 加密貨幣恐懼貪婪指數（0＝極度恐懼，100＝極度貪婪），每日更新。</p>
+  <div class="card">
+    <div class="gauge-wrap" id="gauge"></div>
+    <div class="cmp" id="fng-cmp"></div>
+    <div class="zones" id="fng-zones"></div>
+  </div>
+  <div class="card">
+    <h2 style="font-size:16px">近 30 天走勢</h2>
+    <div id="fng-chart"></div>
+    <div class="grid" style="margin:12px 0 0" id="fng-stats"></div>
+  </div>
+  <p class="note">指數由波動率、市場動能、社群聲量、市佔率與搜尋趨勢等組成，反映的是市場情緒，不是買賣訊號。極端值常出現在行情轉折附近，但也可能長時間停留在極端區。</p>
+</section>
+
+<!-- 減半 -->
+<section class="view" id="view-halving">
+  <h2>比特幣區塊獎勵減半</h2>
+  <p class="sub">每 210,000 個區塊，礦工區塊獎勵減半一次。下一次減半在區塊 <b class="mono">1,050,000</b>，獎勵由 3.125 降為 1.5625 BTC。</p>
+  <div class="card">
+    <div style="text-align:center;color:var(--mut);font-size:13px">距離下一次減半（以每區塊約 10 分鐘估算）</div>
+    <div class="count">
+      <div class="cell"><div class="n mono" id="cd-d">—</div><div class="u">天</div></div>
+      <div class="cell"><div class="n mono" id="cd-h">—</div><div class="u">小時</div></div>
+      <div class="cell"><div class="n mono" id="cd-m">—</div><div class="u">分鐘</div></div>
+      <div class="cell"><div class="n mono" id="cd-s">—</div><div class="u">秒</div></div>
+    </div>
+    <div class="bar"><i id="era-bar" style="width:0%"></i></div>
+    <div class="bar-lbl">
+      <span>本紀元起點 <b class="mono">840,000</b></span>
+      <span id="era-pct">—</span>
+      <span>減半區塊 <b class="mono">1,050,000</b></span>
+    </div>
+  </div>
+  <div class="grid" id="halving-kpis"></div>
+  <div class="card">
+    <h2 style="font-size:16px;margin-bottom:8px">歷年減半時間與獎勵</h2>
+    <div class="tl" id="halving-tl"></div>
+  </div>
+  <p class="note">減半日期由剩餘區塊數 × 平均出塊時間估算，實際時間依全網算力而變；區塊高度來自 mempool.space。已發行量依各紀元獎勵與目前高度計算。</p>
+</section>
+</main>
+
+<!-- 路徑詳情 -->
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="移轉路徑">
+  <div class="sheet-in">
+    <div class="sheet-head">
+      <div>
+        <h3 id="sheet-title">移轉路徑</h3>
+        <div class="note mono" id="sheet-txid" style="word-break:break-all"></div>
+      </div>
+      <button class="close" id="sheet-close" type="button" aria-label="關閉">✕</button>
+    </div>
+    <div id="sheet-body"></div>
+  </div>
+</div>
+
+<nav><div class="in">
+  <button type="button" data-view="smart" class="on"><span class="ic">🐋</span>聰明錢</button>
+  <button type="button" data-view="sentiment"><span class="ic">🧭</span>情緒</button>
+  <button type="button" data-view="halving"><span class="ic">⏳</span>減半</button>
+</div></nav>
+
+<script>
+"use strict";
+/* 初始快照：2026-12-16 22:25 (Asia/Taipei) 抓取的真實資料，連網後自動更新 */
+var SEED = {"as_of":1797431135,"fng":[{"v":6,"c":"Extreme Fear","t":1797379200},{"v":5,"c":"Extreme Fear","t":1797292800},{"v":6,"c":"Extreme Fear","t":1797206400},{"v":7,"c":"Extreme Fear","t":1797120000},{"v":7,"c":"Extreme Fear","t":1797033600},{"v":5,"c":"Extreme Fear","t":1796947200},{"v":5,"c":"Extreme Fear","t":1796860800},{"v":5,"c":"Extreme Fear","t":1796774400},{"v":7,"c":"Extreme Fear","t":1796688000},{"v":6,"c":"Extreme Fear","t":1796601600},{"v":8,"c":"Extreme Fear","t":1796515200},{"v":9,"c":"Extreme Fear","t":1796428800},{"v":6,"c":"Extreme Fear","t":1796342400},{"v":13,"c":"Extreme Fear","t":1796256000},{"v":12,"c":"Extreme Fear","t":1796169600},{"v":12,"c":"Extreme Fear","t":1796083200},{"v":19,"c":"Extreme Fear","t":1795996800},{"v":11,"c":"Extreme Fear","t":1795910400},{"v":10,"c":"Extreme Fear","t":1795824000},{"v":12,"c":"Extreme Fear","t":1795737600},{"v":11,"c":"Extreme Fear","t":1795651200},{"v":13,"c":"Extreme Fear","t":1795564800},{"v":11,"c":"Extreme Fear","t":1795478400},{"v":11,"c":"Extreme Fear","t":1795392000},{"v":11,"c":"Extreme Fear","t":1795305600},{"v":12,"c":"Extreme Fear","t":1795219200},{"v":12,"c":"Extreme Fear","t":1795132800},{"v":10,"c":"Extreme Fear","t":1795046400},{"v":11,"c":"Extreme Fear","t":1794960000},{"v":12,"c":"Extreme Fear","t":1794873600}],"height":980421,"price_usd":43510,"price_time":1797430809,"block_height":980421,"block_time":1797431073,"block_tx_count":4425,"big_count_10":11,"big_count_100":2,"big_total_sat":74973231035,"whales":[{"txid":"c056fda4327e34871d688904b42a9ed37880d2dcb9148076c07fb810267476aa","time":1797427361,"ins":[{"a":"bc1q670dn90dh9kdp3utz5xwhxyascvfy964pjjpyk","v":40601907480}],"outs":[{"a":"bc1qzy6dv8sl75dea56gtr8xntvscjqs98mqcx9gfc","v":40301907409},{"a":"bc1qwglk70utpn9r2ep3m6ftr98fxsrhys4cdalq75","v":300000000}],"total":40601907409,"fee":71,"in_n":1,"in_other":0,"out_n":2,"out_other":0},{"txid":"6eb67c19df3e38a74e790ea0e8e82473022468d2c65ee4f464646fe0a80d4827","time":1797427829,"ins":[{"a":"38DsdMZ1mkaFh125KryqbExxRPVMGyvu2z","v":15000000000}],"outs":[{"a":"bc1q97tndhxt0uj27ya4nq7vnujz8u7msj57lyhhyp","v":14999999886}],"total":14999999886,"fee":114,"in_n":1,"in_other":0,"out_n":1,"out_other":0},{"txid":"d50071fe0a61069456fa753faec0ce1461c17bcae06aa66293fb05df06a9ebd4","time":1797427757,"ins":[{"a":"bc1qusd005a36yksx396l4t0jgg5yyhu9uzj8ce9xm","v":536870912},{"a":"bc1qpzkqj0w0fse8exkdqnwt3enzg9d04xa3pnsthu","v":500000000},{"a":"bc1pk7ususwlphvqd4thhhysy0w06xhlzj6lltrmzn5zwz8lze8809mq2khvlw","v":387420489},{"a":"bc1p6g9yr3g54frjuzw70yvvjs7t7veqm0prdrpcyhnprpmr8dvqkv5se2xh4s","v":268435456},{"a":"bc1pemv76l8sdpe8g7352lvztewl2zpdf2dlp8wv9nxfg9pt488catuseny0gc","v":141307931},{"a":"bc1qxfklfh4yrdrfn7qd92zwzq47zenkn0ak6jtv7q","v":134217728},{"a":"bc1qvr3xmd56ppyv48r8qpevekdhrh64t6z32y9pd2","v":134217728},{"a":"bc1q4yccj0d2ysjgu36azm9dre28w54hc97lpuzxpk","v":134217728}],"outs":[{"a":"bc1q045hzyngv8pq9kfpa9w6c9rpvms0yrkf25je59","v":387420489},{"a":"bc1q46g2x4zcmm0dethvwp0ucusw75tdqvfxulf3w5","v":387420489},{"a":"bc1p5jkm7m5ps774ulnwwpfrk8kegw79t55yrshmtf5pd2fk0ahm423shhkzf3","v":387420489},{"a":"bc1qxxarxjaelkr4smvckgjh09v0g8a98lgj4a66eh","v":134217728},{"a":"bc1pzwyg5azqp509yf28haqeqjcyw47akcl22trvkelgah07sqsgdm2sluz8g6","v":134217728},{"a":"bc1pwvxj3f9vs7mxzzdn2qu7h7sekch4vuh964gw2utj54ued9kgvyxq09nem9","v":134217728},{"a":"bc1pswurflhalky4euz7fdvu4j3t586j39v7jz3pfxtf7gqtdc55g9eq2tekmv","v":134217728},{"a":"bc1prjevvgktjy8sdchfq9x4amjdxng5tawkr8krqfpnqt5dmtfxl45q8eky8h","v":129140163}],"total":4122053846,"fee":4597,"in_n":142,"in_other":1885370471,"out_n":279,"out_other":2293781304},{"txid":"57f6bc1208d94175a68596c068350bbc862af159c99b498440dbeccb4de6cf87","time":1797427314,"ins":[{"a":"bc1q5388066x0gu3srcfytnj0hcu90sxejgerhqfms","v":1047761030},{"a":"bc1q6x5zvk4kalhkc895c6hc3jqapq27vu9a3v8f2j","v":952089720},{"a":"bc1q5388066x0gu3srcfytnj0hcu90sxejgerhqfms","v":465567377},{"a":"bc1q5388066x0gu3srcfytnj0hcu90sxejgerhqfms","v":370415724},{"a":"bc1q5388066x0gu3srcfytnj0hcu90sxejgerhqfms","v":339387196},{"a":"bc1q5388066x0gu3srcfytnj0hcu90sxejgerhqfms","v":221688345},{"a":"bc1q74rl99heaju9kydcf26mj69v8eprpukqwt29hy","v":100000000},{"a":"bc1qvwz84qwh6q6ctcnef5h950vh3x5z7ag3p29g9r","v":10585}],"outs":[{"a":"bc1qn4xuz8ffp3ze34slqp94s29mm64s0gme48hau2","v":3496919684}],"total":3496919684,"fee":293,"in_n":8,"in_other":0,"out_n":1,"out_other":0},{"txid":"3dd64509e8f65d2a65db01f920d1c4c5fb07362b772ece3eeb0f278655ae495f","time":1797427544,"ins":[{"a":"bc1quz90tafjeysv0z3cx09c5cf4vhgyxpjsaycpjk","v":999984065},{"a":"bc1qac7zfjs90u6wxdhyu9j4txzcn3qqx35t94llz9","v":950894749},{"a":"bc1qfquuqk5pa9k3judtz3jksl965uk7gseavt2ag2","v":529849691},{"a":"bc1qx9lqt87jvfn9xur3ufkxnhspuk7w87kr2vfqnl","v":400000000},{"a":"bc1q0py89ajltaz4fwmrefdmv55y7nnaeqpcxwtppl","v":270000000},{"a":"bc1qfquuqk5pa9k3judtz3jksl965uk7gseavt2ag2","v":142730832},{"a":"bc1qfquuqk5pa9k3judtz3jksl965uk7gseavt2ag2","v":100000000},{"a":"bc1qfquuqk5pa9k3judtz3jksl965uk7gseavt2ag2","v":3924727}],"outs":[{"a":"bc1q7tdwplpur0ycqf9rq8sxt06ludehtvhz7m4udq","v":3400000000},{"a":"bc1q5qvwnujzuxkhlgtgf2f878gfg88rqdawa4smcl","v":304740}],"total":3400304740,"fee":343,"in_n":9,"in_other":2921019,"out_n":2,"out_other":0},{"txid":"a1266676372ee964ce828aea82132b20755257e59c9a3590e493b45174b421bd","time":1797431073,"ins":[{"a":"bc1qvcjsy6k7rkx9c4pn2zcmalw9c54zlgs7ejedgg","v":2588249084}],"outs":[{"a":"bc1q79jgunadmrhujl3j6hql7y2efzn0z2393hmj82","v":2586248931},{"a":"bc1p7qjpxdwgeus7ys7aurynprsw32zgvrnwc0yzfh3dln5wzrfh9m5s7ghn79","v":2000000}],"total":2588248931,"fee":153,"in_n":1,"in_other":0,"out_n":2,"out_other":0},{"txid":"e7af57606139a65d3243d03887116ceceee251caa974539e02cfc1b61eed61c1","time":1797431073,"ins":[{"a":"bc1qz045yf0fkvkg7j5u2wz98sfpx50fwuqeuckaak","v":1429012082}],"outs":[{"a":"bc1qz045yf0fkvkg7j5u2wz98sfpx50fwuqeuckaak","v":1383865340},{"a":"bc1qqc3v7pvdnlu60v4z8pqls36tr5nzgk8vcegzgg","v":19995000},{"a":"bc1qqc3v7pvdnlu60v4z8pqls36tr5nzgk8vcegzgg","v":19995000},{"a":"bc1qqc3v7pvdnlu60v4z8pqls36tr5nzgk8vcegzgg","v":4387326},{"a":"bc1qspsjkwsy4jn4698u3hmt8lylayav5jez3hljm3","v":769182}],"total":1429011848,"fee":234,"in_n":1,"in_other":0,"out_n":5,"out_other":0},{"txid":"11d2871be4c0bc0529858692f38f9421852cabd6fe861654c5f51097c6dfc8ba","time":1797427341,"ins":[{"a":"bc1q7vv53cfrrej50v7dglqgjs39hrtgjtl3hqzlgt","v":1199984136}],"outs":[{"a":"bc1quz90tafjeysv0z3cx09c5cf4vhgyxpjsaycpjk","v":999984065},{"a":"bc1qy0y2stwt0pky8skyem3ed94vg9qnp9zl6t6gcj","v":200000000}],"total":1199984065,"fee":71,"in_n":1,"in_other":0,"out_n":2,"out_other":0},{"txid":"4177b8fcbfd3b10ece8085012e2d9eb81ffdc778e21eaff3a5c18476dcc4fb51","time":1797431067,"ins":[{"a":"bc1qgw64kdhf67803240csrzg480atmkaxp5snq0cm","v":1058598472}],"outs":[{"a":"bc1qgw64kdhf67803240csrzg480atmkaxp5snq0cm","v":1058411458},{"a":"bc1qkq8vurk8hm6qdrx2tl8g0ded28vufp82s3tnqu","v":186845}],"total":1058598303,"fee":169,"in_n":1,"in_other":0,"out_n":2,"out_other":0},{"txid":"0483e38e752c09a6322a7da729c20e0816fc1145430b725c15d90ab25dde5489","time":1797431057,"ins":[{"a":"bc1qr35hws365juz5rtlsjtvmulu97957kqvr3zpw3","v":399982357},{"a":"bc1qr35hws365juz5rtlsjtvmulu97957kqvr3zpw3","v":6250000},{"a":"bc1qr35hws365juz5rtlsjtvmulu97957kqvr3zpw3","v":6250000},{"a":"bc1qr35hws365juz5rtlsjtvmulu97957kqvr3zpw3","v":6250000},{"a":"bc1qr35hws365juz5rtlsjtvmulu97957kqvr3zpw3","v":6250000},{"a":"bc1qr35hws365juz5rtlsjtvmulu97957kqvr3zpw3","v":6250000},{"a":"bc1qr35hws365juz5rtlsjtvmulu97957kqvr3zpw3","v":6250000},{"a":"bc1qr35hws365juz5rtlsjtvmulu97957kqvr3zpw3","v":6250000}],"outs":[{"a":"bc1qr35hws365juz5rtlsjtvmulu97957kqvr3zpw3","v":400000000},{"a":"bc1qr35hws365juz5rtlsjtvmulu97957kqvr3zpw3","v":400000000},{"a":"bc1qr35hws365juz5rtlsjtvmulu97957kqvr3zpw3","v":6250000},{"a":"bc1qr35hws365juz5rtlsjtvmulu97957kqvr3zpw3","v":6250000},{"a":"bc1qr35hws365juz5rtlsjtvmulu97957kqvr3zpw3","v":6250000},{"a":"bc1qr35hws365juz5rtlsjtvmulu97957kqvr3zpw3","v":6250000},{"a":"bc1qr35hws365juz5rtlsjtvmulu97957kqvr3zpw3","v":6250000},{"a":"bc1qr35hws365juz5rtlsjtvmulu97957kqvr3zpw3","v":6250000}],"total":1055710513,"fee":17255,"in_n":106,"in_other":611995411,"out_n":46,"out_other":218210513},{"txid":"90107a511a6d8d7ccfb05743f4e46b97602660e76f17c2eb7bda1f4a8262d43c","time":1797431067,"ins":[{"a":"bc1qkn99sntkuf7eqlx0vgc9la4df3ffl7q8z754zz","v":508485058},{"a":"bc1qkww6sdqskjflxqf4n59m4wk3lyn4jwxfjvlw52","v":151137847},{"a":"bc1qqwjk5mjk07tdua7e08994hgf7wndqvcs0qsraf","v":131128158},{"a":"bc1qy8eyj0dptetwx2fmawy4ads0uj8cnlgy3lqzet","v":118743177},{"a":"bc1q2qlnpf472l2frtpz8mhf4uvs0p6mlr2n8jgneg","v":110998000}],"outs":[{"a":"bc1qng0keqn7cq6p8qdt4rjnzdxrygnzq7nd0pju8q","v":1020491810}],"total":1020491810,"fee":430,"in_n":5,"in_other":0,"out_n":1,"out_other":0}]};
+
+var SAT = 1e8;
+var state = {
+  price: SEED.price_usd, height: SEED.height, heightAt: SEED.as_of * 1000,
+  fng: SEED.fng, whales: SEED.whales,
+  block: {height: SEED.block_height, time: SEED.block_time, txCount: SEED.block_tx_count,
+          big10: SEED.big_count_10, big100: SEED.big_count_100, bigTotal: SEED.big_total_sat},
+  live: [], cache: [], seen: {}, scanned: 0, thr: 0, trail: [], liveData: false
+};
+state.whales.forEach(function(t){ t.height = SEED.block_height; });
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function btc(sat, dec){ var v = sat/SAT;
+  return v.toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:dec==null?4:dec}); }
+function usd(sat){ var v = sat/SAT*state.price;
+  if (v>=1e6) return "$"+(v/1e6).toFixed(2)+"M";
+  return "$"+Math.round(v).toLocaleString("en-US"); }
+function short(a){ if(!a) return "（無地址）";
+  return a.length>15 ? a.slice(0,8)+"…"+a.slice(-4) : a; }
+function fmtTime(ts){ var d=new Date(ts*1000);
+  return d.toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}); }
+function ago(ts){ var s=Math.max(0,Math.floor(Date.now()/1000)-ts);
+  if(s<60) return s+" 秒前"; if(s<3600) return Math.floor(s/60)+" 分鐘前";
+  if(s<86400) return Math.floor(s/3600)+" 小時前"; return Math.floor(s/86400)+" 天前"; }
+
+function pattern(t){
+  var ins=t.in_n||t.ins.length, outs=t.out_n||t.outs.length;
+  var inAddrs={}, overlap=false;
+  t.ins.forEach(function(x){ if(x.a) inAddrs[x.a]=1; });
+  t.outs.forEach(function(x){ if(x.a && inAddrs[x.a]) overlap=true; });
+  if(outs>=20) return "批次出金型態";
+  if(ins>=20 && outs<=2) return "歸集型態";
+  if(overlap && ins===1) return "自我搬移／找零";
+  if(ins===1 && outs===1) return "整筆搬移";
+  if(ins===1 && outs===2) return "轉帳＋找零型態";
+  return "一般轉帳";
+}
+function topAddr(list){ var best=null;
+  list.forEach(function(x){ if(!best||x.v>best.v) best=x; }); return best; }
+
+/* ---------- 聰明錢清單 ---------- */
+function txCard(t, live){
+  var from=topAddr(t.ins), to=topAddr(t.outs);
+  return '<button type="button" class="tx" data-txid="'+esc(t.txid)+'">'
+    +'<div class="tx-top"><span class="tx-amt mono">'+btc(t.total,2)+' <span>BTC</span></span>'
+    +'<span class="tx-usd mono">≈ '+usd(t.total)+'</span>'
+    +(live?'<span class="tag live">未確認</span>':'<span class="tag">'+esc(pattern(t))+'</span>')
+    +'<span class="tx-time">'+(t.time?ago(t.time):"剛剛")+'</span></div>'
+    +(from&&to?'<div class="tx-path mono"><span class="addr">'+esc(short(from.a))+'</span>'
+      +'<span class="arrow">→</span><span class="addr">'+esc(short(to.a))+'</span>'
+      +'<span style="flex:none">· '+(t.in_n||t.ins.length)+' 進 '+(t.out_n||t.outs.length)+' 出</span></div>'
+      :'<div class="tx-path mono"><span class="addr">'+esc(short(t.txid))+'</span></div>')
+    +'</button>';
+}
+function renderWhales(){
+  var list=state.whales.filter(function(t){ return t.total>=state.thr*SAT; });
+  $("whale-list").innerHTML =
+    '<h2 style="font-size:16px;margin:14px 0 10px">區塊 '+state.block.height.toLocaleString()
+    +' 大額交易（≥10 BTC，共 '+state.block.big10+' 筆）</h2>'
+    +(list.length? list.map(function(t){return txCard(t,false);}).join("")
+      :'<div class="empty">此門檻下沒有交易，換個門檻或掃描最新區塊。</div>');
+  var max=state.whales[0];
+  $("k-block").textContent=state.block.height.toLocaleString();
+  $("k-block-d").textContent=state.block.txCount.toLocaleString()+" 筆交易 · "+ago(state.block.time);
+  $("k-big").textContent=state.block.big10+" 筆";
+  $("k-big-d").textContent="合計 "+btc(state.block.bigTotal,1)+" BTC · ≥100 BTC 有 "+state.block.big100+" 筆";
+  if(max){ $("k-max").textContent=btc(max.total,1)+" BTC";
+    $("k-max-d").textContent="≈ "+usd(max.total)+" · "+pattern(max); }
+  bindTxCards($("whale-list"));
+}
+function renderLive(){
+  $("k-live").textContent=state.scanned.toLocaleString()+" 筆";
+  $("live-list").innerHTML = state.live.length
+    ? '<h2 style="font-size:16px;margin:14px 0 10px"><span class="live-dot"></span>即時大額（未確認，≥1 BTC）</h2>'
+      + state.live.slice(0,10).map(function(t){return txCard(t,true);}).join("")
+    : "";
+  bindTxCards($("live-list"));
+}
+function bindTxCards(root){
+  root.querySelectorAll("[data-txid]").forEach(function(el){
+    el.addEventListener("click",function(){ openTx(el.getAttribute("data-txid")); });
+  });
+}
+$("seg-thr").addEventListener("click",function(e){
+  var b=e.target.closest("button"); if(!b) return;
+  state.thr=Number(b.getAttribute("data-thr"));
+  this.querySelectorAll("button").forEach(function(x){x.classList.toggle("on",x===b);});
+  renderWhales();
+});
+
+/* ---------- 移轉路徑 ---------- */
+function aggregate(list, otherSat, otherN){
+  var map={}, order=[];
+  list.forEach(function(x){ var a=x.a||"（無地址）";
+    if(!map[a]){ map[a]={a:a,v:0}; order.push(map[a]); } map[a].v+=x.v; });
+  order.sort(function(p,q){return q.v-p.v;});
+  var top=order.slice(0,8), rest=order.slice(8);
+  var restSat=(otherSat||0)+rest.reduce(function(s,x){return s+x.v;},0);
+  var restN=rest.length+(otherN||0);
+  if(restSat>0) top.push({a:null,v:restSat,n:restN});
+  return top;
+}
+function nodeHtml(x,total,cls){
+  var pct=total? x.v/total*100:0;
+  var w=Math.max(3,Math.sqrt(pct)*10);
+  var label=x.a? short(x.a) : "其他 "+(x.n||"")+" 個地址";
+  var inner='<span class="fill" style="width:'+w+'%"></span><span class="row">'
+    +'<span class="a mono">'+esc(label)+'</span>'
+    +'<span class="pct mono">'+pct.toFixed(1)+'%</span>'
+    +'<span class="v mono">'+btc(x.v,4)+'</span></span>';
+  return x.a
+    ? '<button type="button" class="node '+cls+'" data-addr="'+esc(x.a)+'" title="追蹤此地址">'+inner+'</button>'
+    : '<div class="node '+cls+'">'+inner+'</div>';
+}
+function showPath(t){
+  var inTotal=t.ins.reduce(function(s,x){return s+x.v;},0)+(t.in_other||0);
+  var ins=aggregate(t.ins,t.in_other,Math.max(0,(t.in_n||t.ins.length)-t.ins.length));
+  var outs=aggregate(t.outs,t.out_other,Math.max(0,(t.out_n||t.outs.length)-t.outs.length));
+  var conf=t.height? Math.max(1,state.height-t.height+1):0;
+  $("sheet-title").textContent=btc(t.total,4)+" BTC 移轉路徑";
+  $("sheet-txid").textContent=t.txid;
+  $("sheet-body").innerHTML=
+    '<div><span class="tag">'+esc(pattern(t))+'</span> '
+    +'<span class="tag warn">≈ '+usd(t.total)+'</span> '
+    +(t.height?'<span class="tag">區塊 '+t.height.toLocaleString()+' · '+conf+' 個確認</span>'
+              :'<span class="tag live">未確認（mempool）</span>')
+    +'</div>'
+    +'<div class="flow">'
+    +'<div><h4>來源地址（'+(t.in_n||t.ins.length)+' 個輸入）</h4>'
+    +ins.map(function(x){return nodeHtml(x,inTotal,"in");}).join("")+'</div>'
+    +'<div class="mid"><div class="big">⟶</div><div class="lbl">手續費<br><span class="mono">'
+    +(t.fee!=null? t.fee.toLocaleString()+" sat":"—")+'</span></div></div>'
+    +'<div><h4>目的地址（'+(t.out_n||t.outs.length)+' 個輸出）</h4>'
+    +outs.map(function(x){return nodeHtml(x,t.total,"out");}).join("")+'</div>'
+    +'</div>'
+    +'<p class="note">點任一地址即可追蹤它最近的交易，往下一跳查資金去向。長條長度依金額比例（平方根縮放）呈現。</p>'
+    +'<p class="note">在 mempool.space 查看：<a href="https://mempool.space/tx/'+esc(t.txid)
+    +'" target="_blank" rel="noopener">mempool.space/tx/'+esc(short(t.txid))+'</a></p>';
+  $("sheet").classList.add("on");
+  $("sheet-body").querySelectorAll("[data-addr]").forEach(function(el){
+    el.addEventListener("click",function(){
+      $("sheet").classList.remove("on");
+      lookupAddress(el.getAttribute("data-addr"), true);
+    });
+  });
+}
+$("sheet-close").addEventListener("click",function(){$("sheet").classList.remove("on");});
+$("sheet").addEventListener("click",function(e){ if(e.target===this) this.classList.remove("on"); });
+
+function normMempoolTx(t){
+  var ins=(t.vin||[]).filter(function(v){return v.prevout;})
+    .map(function(v){return {a:v.prevout.scriptpubkey_address,v:v.prevout.value};});
+  var outs=(t.vout||[]).map(function(v){return {a:v.scriptpubkey_address,v:v.value};});
+  return {txid:t.txid,ins:ins,outs:outs,in_n:ins.length,out_n:outs.length,
+    total:outs.reduce(function(s,x){return s+x.v;},0),fee:t.fee,
+    height:t.status&&t.status.confirmed?t.status.block_height:null,
+    time:t.status&&t.status.block_time?t.status.block_time:null};
+}
+function findTx(txid){
+  var all=state.whales.concat(state.live,state.cache);
+  for(var i=0;i<all.length;i++) if(all[i].txid===txid && all[i].ins.length) return all[i];
+  return null;
+}
+function openTx(txid){
+  var t=findTx(txid);
+  if(t){ showPath(t); return; }
+  fetchJson("https://mempool.space/api/tx/"+txid,15000)
+    .then(function(j){ showPath(normMempoolTx(j)); })
+    .catch(function(){ showErr("抓不到這筆交易（可能已被移出 mempool），稍後再試。"); });
+}
+function showErr(msg){ var e=$("smart-err"); e.textContent=msg; e.hidden=!msg; }
+
+/* ---------- 地址查詢 ---------- */
+function lookupAddress(addr, pushTrail){
+  addr=addr.trim(); if(!addr) return;
+  if(pushTrail && state.trail[state.trail.length-1]!==addr) state.trail.push(addr);
+  showErr("");
+  $("addr-panel").innerHTML='<div class="card"><div class="empty">查詢地址中…<br><span class="mono" style="font-size:12px">'
+    +esc(addr)+'</span></div></div>';
+  $("addr-panel").scrollIntoView({behavior:"smooth",block:"start"});
+  Promise.all([
+    fetchJson("https://mempool.space/api/address/"+encodeURIComponent(addr),15000),
+    fetchJson("https://mempool.space/api/address/"+encodeURIComponent(addr)+"/txs",20000)
+  ]).then(function(r){
+    var info=r[0], txs=r[1].map(normMempoolTx)
+      .sort(function(a,b){return b.total-a.total;});
+    var bal=info.chain_stats.funded_txo_sum-info.chain_stats.spent_txo_sum
+           +info.mempool_stats.funded_txo_sum-info.mempool_stats.spent_txo_sum;
+    var trail=state.trail.length>1
+      ? '<div class="trail">追蹤路徑：'+state.trail.map(function(a,i){
+          return (i?'<span>→</span>':'')+'<button type="button" data-trail="'+esc(a)+'">'
+            +esc(short(a))+'</button>';}).join("")+'</div>' : "";
+    $("addr-panel").innerHTML='<div class="card">'+trail
+      +'<div class="addr-head"><span class="a mono">'+esc(addr)+'</span>'
+      +'<button type="button" class="btn ghost" id="addr-close" style="margin-left:auto;padding:7px 13px;min-height:38px">關閉</button></div>'
+      +'<div class="grid" style="margin:12px 0 4px">'
+      +'<div class="kpi"><div class="k">目前餘額</div><div class="v mono">'+btc(bal,4)+' BTC</div>'
+      +'<div class="d">≈ '+usd(bal)+'</div></div>'
+      +'<div class="kpi"><div class="k">歷史交易</div><div class="v mono">'
+      +(info.chain_stats.tx_count+info.mempool_stats.tx_count).toLocaleString()+' 筆</div>'
+      +'<div class="d">累計收到 '+btc(info.chain_stats.funded_txo_sum,2)+' BTC</div></div>'
+      +'</div>'
+      +'<h2 style="font-size:15px;margin:12px 0 9px">最近交易（依金額排序，點看路徑）</h2>'
+      +(txs.length? txs.slice(0,15).map(function(t){
+          var dir=t.outs.some(function(o){return o.a===addr;})
+               && !t.ins.some(function(i){return i.a===addr;}) ? "收到"
+               : t.ins.some(function(i){return i.a===addr;}) ? "送出" : "相關";
+          return txCard(t,!t.height).replace('class="tag','data-dir="'+dir+'" class="tag');
+        }).join("") : '<div class="empty">這個地址沒有交易紀錄。</div>')
+      +'</div>';
+    txs.forEach(function(t){ if(!findTx(t.txid)) state.cache.push(t); });
+    bindTxCards($("addr-panel"));
+    $("addr-close").addEventListener("click",function(){
+      $("addr-panel").innerHTML=""; state.trail=[]; });
+    $("addr-panel").querySelectorAll("[data-trail]").forEach(function(el){
+      el.addEventListener("click",function(){
+        var a=el.getAttribute("data-trail");
+        state.trail=state.trail.slice(0,state.trail.indexOf(a)+1);
+        lookupAddress(a,false);
+      });
+    });
+  }).catch(function(){
+    $("addr-panel").innerHTML="";
+    showErr("地址查詢失敗：請確認地址格式，或稍後再試（mempool.space 可能暫時無法連線）。");
+  });
+}
+$("search-form").addEventListener("submit",function(e){
+  e.preventDefault();
+  var q=$("search-input").value.trim(); if(!q) return;
+  if(/^[0-9a-fA-F]{64}$/.test(q)) openTx(q.toLowerCase());
+  else { state.trail=[]; lookupAddress(q,true); }
+});
+
+/* ---------- 掃描最新區塊 ---------- */
+$("btn-scan").addEventListener("click",function(){
+  var btn=this; btn.disabled=true; btn.textContent="掃描中…"; showErr("");
+  $("scan-note").textContent="下載區塊資料中，手機網路可能需要十幾秒…";
+  fetchText("https://mempool.space/api/blocks/tip/hash",15000)
+    .then(function(hash){ return fetchJson("https://blockchain.info/rawblock/"+hash.trim(),90000); })
+    .then(function(b){
+      var txs=[];
+      b.tx.forEach(function(t){
+        var ins=(t.inputs||[]).filter(function(i){return i.prev_out;})
+          .map(function(i){return {a:i.prev_out.addr,v:i.prev_out.value};});
+        if(!ins.length) return;
+        var outs=(t.out||[]).map(function(o){return {a:o.addr,v:o.value};});
+        var total=outs.reduce(function(s,x){return s+x.v;},0);
+        if(total>=10*SAT) txs.push({txid:t.hash,time:t.time,ins:ins,outs:outs,
+          in_n:ins.length,out_n:outs.length,total:total,fee:t.fee,height:b.height});
+      });
+      txs.sort(function(a,b2){return b2.total-a.total;});
+      state.whales=txs.slice(0,30);
+      state.block={height:b.height,time:b.time,txCount:b.tx.length,
+        big10:txs.length,
+        big100:txs.filter(function(t){return t.total>=100*SAT;}).length,
+        bigTotal:txs.reduce(function(s,t){return s+t.total;},0)};
+      if(b.height>state.height){ state.height=b.height; state.heightAt=Date.now(); }
+      renderWhales(); renderHeader(); renderHalving();
+      $("scan-note").textContent="已掃描區塊 "+b.height.toLocaleString()+"（"+fmtTime(b.time)+"）";
+    })
+    .catch(function(){ showErr("掃描失敗：blockchain.info 可能暫時無法連線，清單維持上次掃描結果。"); })
+    .then(function(){ btn.disabled=false; btn.textContent="掃描最新區塊"; });
+});
+
+/* ---------- 情緒 ---------- */
+var CLS={"Extreme Fear":["極度恐懼","#f6465d"],"Fear":["恐懼","#f08c3c"],
+  "Neutral":["中性","#e8c33c"],"Greed":["貪婪","#7ac74f"],"Extreme Greed":["極度貪婪","#2ebd85"]};
+function clsOf(v){ return v<=24?CLS["Extreme Fear"]:v<=44?CLS["Fear"]:v<=55?CLS["Neutral"]
+  :v<=74?CLS["Greed"]:CLS["Extreme Greed"]; }
+function arc(cx,cy,r,a0,a1){
+  var p=function(a){var t=(180-a*1.8)*Math.PI/180;return [cx+r*Math.cos(t),cy-r*Math.sin(t)];};
+  var s=p(a0),e=p(a1);
+  return "M"+s[0].toFixed(1)+" "+s[1].toFixed(1)+" A"+r+" "+r+" 0 0 1 "+e[0].toFixed(1)+" "+e[1].toFixed(1);
+}
+function renderSentiment(){
+  var d=state.fng, today=d[0], c=clsOf(today.v);
+  var zones=[[0,24,"#f6465d"],[25,44,"#f08c3c"],[45,55,"#e8c33c"],[56,74,"#7ac74f"],[75,100,"#2ebd85"]];
+  var ang=(180-today.v*1.8)*Math.PI/180;
+  var nx=180+118*Math.cos(ang), ny=180-118*Math.sin(ang);
+  $("gauge").innerHTML=
+    '<svg class="chart" viewBox="0 0 360 205" role="img" aria-label="恐懼貪婪指數 '+today.v+'">'
+    +zones.map(function(z){return '<path d="'+arc(180,180,150,z[0]+0.7,z[1]-0.7)
+      +'" stroke="'+z[2]+'" stroke-width="26" fill="none" stroke-linecap="round" opacity="'
+      +(today.v>=z[0]&&today.v<=z[1]?1:0.28)+'"/>';}).join("")
+    +'<line x1="180" y1="180" x2="'+nx.toFixed(1)+'" y2="'+ny.toFixed(1)
+    +'" stroke="#e8eef7" stroke-width="4" stroke-linecap="round"/>'
+    +'<circle cx="180" cy="180" r="10" fill="#e8eef7"/>'
+    +'<text x="26" y="202" fill="#5d6f88" font-size="12">0 極度恐懼</text>'
+    +'<text x="334" y="202" fill="#5d6f88" font-size="12" text-anchor="end">100 極度貪婪</text>'
+    +'</svg>'
+    +'<div class="gauge-val mono" style="color:'+c[1]+'">'+today.v+'</div>'
+    +'<div class="gauge-cls" style="color:'+c[1]+'">'+c[0]+'</div>'
+    +'<div class="gauge-date">'+fmtTime(today.t)+' 更新 · alternative.me</div>';
+  var cmp=[["昨天",d[1]],["一週前",d[7]],["一個月前",d[29]||d[d.length-1]]];
+  $("fng-cmp").innerHTML=cmp.map(function(x){ var cc=clsOf(x[1].v);
+    var diff=today.v-x[1].v;
+    return '<div class="kpi"><div class="k">'+x[0]+'</div><div class="v mono" style="color:'
+      +cc[1]+'">'+x[1].v+'</div><div class="d">'+cc[0]+' · '
+      +(diff>0?"▲ +"+diff:diff<0?"▼ "+diff:"持平")+'</div></div>'; }).join("");
+  $("fng-zones").innerHTML=[[0,24,"極度恐懼"],[25,44,"恐懼"],[45,55,"中性"],[56,74,"貪婪"],[75,100,"極度貪婪"]]
+    .map(function(z){return '<span class="chip" style="background:#1d2940;color:'+clsOf(z[0]+1)[1]+'">'
+      +z[0]+"–"+z[1]+" "+z[2]+"</span>";}).join("");
+  /* 30 天走勢 */
+  var pts=d.slice().reverse(), W=720,H=250,L=42,R=14,T=16,B=30;
+  var X=function(i){return L+i*(W-L-R)/(pts.length-1);};
+  var Y=function(v){return T+(100-v)/100*(H-T-B);};
+  var line=pts.map(function(p,i){return (i?"L":"M")+X(i).toFixed(1)+" "+Y(p.v).toFixed(1);}).join(" ");
+  var bands=[[75,100,"rgba(46,189,133,.07)"],[56,74,"rgba(122,199,79,.05)"],
+             [45,55,"rgba(232,195,60,.05)"],[25,44,"rgba(240,140,60,.05)"],[0,24,"rgba(246,70,93,.08)"]];
+  var vals=pts.map(function(p){return p.v;});
+  var maxI=vals.indexOf(Math.max.apply(null,vals)), minI=vals.indexOf(Math.min.apply(null,vals));
+  $("fng-chart").innerHTML='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="近30天恐懼貪婪走勢">'
+    +bands.map(function(b){return '<rect x="'+L+'" y="'+Y(b[1])+'" width="'+(W-L-R)
+      +'" height="'+(Y(b[0])-Y(b[1]))+'" fill="'+b[2]+'"/>';}).join("")
+    +[0,25,50,75,100].map(function(v){return '<text x="'+(L-6)+'" y="'+(Y(v)+4)
+      +'" fill="#5d6f88" font-size="11" text-anchor="end">'+v+'</text>'
+      +'<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#22304a" stroke-width="0.6"/>';}).join("")
+    +'<path d="'+line+'" fill="none" stroke="'+c[1]+'" stroke-width="2.6" stroke-linejoin="round"/>'
+    +pts.map(function(p,i){return '<circle cx="'+X(i)+'" cy="'+Y(p.v)+'" r="'
+      +(i===pts.length-1?4.5:2.2)+'" fill="'+clsOf(p.v)[1]+'"/>';}).join("")
+    +'<text x="'+X(maxI)+'" y="'+(Y(vals[maxI])-9)+'" fill="#8fa1ba" font-size="12" text-anchor="middle">最高 '+vals[maxI]+'</text>'
+    +'<text x="'+X(minI)+'" y="'+(Y(vals[minI])+18)+'" fill="#8fa1ba" font-size="12" text-anchor="middle">最低 '+vals[minI]+'</text>'
+    +'<text x="'+L+'" y="'+(H-8)+'" fill="#5d6f88" font-size="11">'+fmtTime(pts[0].t).split(" ")[0]+'</text>'
+    +'<text x="'+(W-R)+'" y="'+(H-8)+'" fill="#5d6f88" font-size="11" text-anchor="end">今天 '+today.v+'</text>'
+    +'</svg>';
+  var avg=vals.reduce(function(s,v){return s+v;},0)/vals.length;
+  var fearDays=vals.filter(function(v){return v<=24;}).length;
+  $("fng-stats").innerHTML=
+    '<div class="kpi"><div class="k">30 天平均</div><div class="v mono">'+avg.toFixed(1)+'</div><div class="d">'+clsOf(Math.round(avg))[0]+'</div></div>'
+    +'<div class="kpi"><div class="k">30 天最高</div><div class="v mono">'+Math.max.apply(null,vals)+'</div><div class="d">'+clsOf(Math.max.apply(null,vals))[0]+'</div></div>'
+    +'<div class="kpi"><div class="k">30 天最低</div><div class="v mono">'+Math.min.apply(null,vals)+'</div><div class="d">'+clsOf(Math.min.apply(null,vals))[0]+'</div></div>'
+    +'<div class="kpi"><div class="k">極度恐懼天數</div><div class="v mono">'+fearDays+' / 30</div><div class="d">指數 ≤ 24</div></div>';
+}
+
+/* ---------- 減半 ---------- */
+var HALVINGS=[
+  {h:0,     date:"2009-01-03", from:null,   to:50,     label:"創世區塊，獎勵 50 BTC"},
+  {h:210000,date:"2012-11-28", from:50,     to:25,     label:"第一次減半"},
+  {h:420000,date:"2016-07-09", from:25,     to:12.5,   label:"第二次減半"},
+  {h:630000,date:"2020-05-11", from:12.5,   to:6.25,   label:"第三次減半"},
+  {h:840000,date:"2024-04-20", from:6.25,   to:3.125,  label:"第四次減半（目前紀元）"},
+  {h:1050000,date:null,        from:3.125,  to:1.5625, label:"第五次減半（下一次）"},
+  {h:1260000,date:null,        from:1.5625, to:0.78125,label:"第六次減半（預估 2032 年）"}
+];
+function issuedSupply(height){
+  var supply=0, era=0;
+  while(true){
+    var start=era*210000, reward=50/Math.pow(2,era);
+    if(height<start+210000){ supply+=(height-start+1)*reward; break; }
+    supply+=210000*reward; era++;
+    if(era>40) break;
+  }
+  return supply;
+}
+function halvingTarget(){
+  var remain=1050000-state.height;
+  return {remain:remain, at:state.heightAt+remain*600*1000};
+}
+function renderHalving(){
+  var t=halvingTarget();
+  var pct=(state.height-840000)/210000*100;
+  $("era-bar").style.width=Math.min(100,Math.max(0,pct)).toFixed(2)+"%";
+  $("era-pct").textContent="目前區塊 "+state.height.toLocaleString()+" · 本紀元已走 "+pct.toFixed(1)+"%";
+  var est=new Date(t.at).toLocaleDateString("zh-TW",
+    {year:"numeric",month:"long",day:"numeric",timeZone:"Asia/Taipei"});
+  var supply=issuedSupply(state.height);
+  $("halving-kpis").innerHTML=
+    '<div class="kpi"><div class="k">目前區塊高度</div><div class="v mono">'+state.height.toLocaleString()+'</div><div class="d">mempool.space</div></div>'
+    +'<div class="kpi"><div class="k">剩餘區塊</div><div class="v mono">'+t.remain.toLocaleString()+'</div><div class="d">約 '+(t.remain/144).toFixed(0)+' 天</div></div>'
+    +'<div class="kpi"><div class="k">預估減半日期</div><div class="v" style="font-size:17px;padding-top:4px">'+est+'</div><div class="d">每區塊約 10 分鐘估算</div></div>'
+    +'<div class="kpi"><div class="k">目前獎勵 → 減半後</div><div class="v mono">3.125 → 1.5625</div><div class="d">BTC / 區塊</div></div>'
+    +'<div class="kpi"><div class="k">已發行 BTC</div><div class="v mono">'+Math.floor(supply).toLocaleString()+'</div><div class="d">佔上限 2,100 萬的 '+(supply/21000000*100).toFixed(2)+'%</div></div>'
+    +'<div class="kpi"><div class="k">每日新發行</div><div class="v mono">'+(144*3.125).toLocaleString()+' BTC</div><div class="d">減半後 '+(144*1.5625)+' BTC</div></div>'
+    +'<div class="kpi"><div class="k">年通膨率（約）</div><div class="v mono">'+(144*365*3.125/supply*100).toFixed(2)+'%</div><div class="d">減半後約 '+(144*365*1.5625/supply*100).toFixed(2)+'%</div></div>'
+    +'<div class="kpi"><div class="k">減半間隔</div><div class="v mono">210,000 區塊</div><div class="d">約每 4 年一次</div></div>';
+  $("halving-tl").innerHTML=HALVINGS.map(function(x){
+    var cls=x.h<=state.height?"done":(x.h===1050000?"next":"");
+    var when=x.date? x.date : (x.h===1050000? "預估 "+est : "預估 2032 年");
+    var rw=x.from==null? '<span class="rw">'+x.to+' BTC</span>'
+      : '<span class="rw">'+x.from+' → '+x.to+' BTC</span>';
+    return '<div class="tl-item '+cls+'"><div class="when">'+esc(when)
+      +' <span class="mono" style="color:var(--dim);font-size:12px">區塊 '+x.h.toLocaleString()+'</span></div>'
+      +'<div class="what">'+esc(x.label)+' · 區塊獎勵 '+rw+'</div></div>';
+  }).join("");
+  tickCountdown();
+}
+function tickCountdown(){
+  var ms=halvingTarget().at-Date.now();
+  if(ms<0) ms=0;
+  var s=Math.floor(ms/1000);
+  $("cd-d").textContent=Math.floor(s/86400);
+  $("cd-h").textContent=String(Math.floor(s%86400/3600)).padStart(2,"0");
+  $("cd-m").textContent=String(Math.floor(s%3600/60)).padStart(2,"0");
+  $("cd-s").textContent=String(s%60).padStart(2,"0");
+}
+setInterval(tickCountdown,1000);
+
+/* ---------- 資料抓取 ---------- */
+function fetchJson(url,timeout){
+  var ctl=("AbortController" in window)?new AbortController():null;
+  var timer=ctl?setTimeout(function(){ctl.abort();},timeout):null;
+  return fetch(url,ctl?{signal:ctl.signal}:{}).then(function(r){
+    if(timer)clearTimeout(timer);
+    if(!r.ok) throw new Error(r.status);
+    return r.json();
+  });
+}
+function fetchText(url,timeout){
+  var ctl=("AbortController" in window)?new AbortController():null;
+  var timer=ctl?setTimeout(function(){ctl.abort();},timeout):null;
+  return fetch(url,ctl?{signal:ctl.signal}:{}).then(function(r){
+    if(timer)clearTimeout(timer);
+    if(!r.ok) throw new Error(r.status);
+    return r.text();
+  });
+}
+function renderHeader(){
+  $("h-price").textContent="$"+state.price.toLocaleString("en-US");
+  $("h-height").textContent=state.height.toLocaleString();
+  var c=clsOf(state.fng[0].v), chip=$("h-fng");
+  chip.textContent="恐懼貪婪 "+state.fng[0].v+" · "+c[0];
+  chip.style.background="#1d2940"; chip.style.color=c[1];
+  $("h-updated").textContent=state.liveData
+    ? "更新 "+new Date().toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit",hour12:false})
+    : "快照 "+fmtTime(SEED.as_of);
+}
+function refreshAll(){
+  var jobs=[
+    fetchJson("https://api.alternative.me/fng/?limit=30",15000).then(function(j){
+      state.fng=j.data.map(function(d){return {v:Number(d.value),c:d.value_classification,t:Number(d.timestamp)};});
+      renderSentiment();
+    }),
+    fetchText("https://mempool.space/api/blocks/tip/height",15000).then(function(h){
+      var n=parseInt(h,10);
+      if(n>0){ state.height=n; state.heightAt=Date.now(); renderHalving(); }
+    }),
+    fetchJson("https://mempool.space/api/v1/prices",15000).then(function(p){
+      if(p.USD){ state.price=p.USD; renderWhales(); }
+    })
+  ];
+  return Promise.allSettled(jobs).then(function(r){
+    state.liveData=r.some(function(x){return x.status==="fulfilled";});
+    renderHeader();
+  });
+}
+$("btn-refresh").addEventListener("click",function(){
+  this.textContent="更新中…";
+  var btn=this;
+  refreshAll().then(function(){ btn.textContent="↻ 更新"; pollMempool(); });
+});
+function pollMempool(){
+  fetchJson("https://mempool.space/api/mempool/recent",12000).then(function(list){
+    list.forEach(function(t){
+      if(state.seen[t.txid]) return;
+      state.seen[t.txid]=1; state.scanned++;
+      if(t.value>=1*SAT && !findTx(t.txid)){
+        state.live.unshift({txid:t.txid,ins:[],outs:[],in_n:0,out_n:0,
+          total:t.value,fee:t.fee,height:null,time:Math.floor(Date.now()/1000)});
+      }
+    });
+    state.live=state.live.slice(0,30);
+    renderLive();
+  }).catch(function(){});
+}
+
+/* ---------- 導航 ---------- */
+document.querySelectorAll("nav button").forEach(function(b){
+  b.addEventListener("click",function(){
+    document.querySelectorAll("nav button").forEach(function(x){x.classList.toggle("on",x===b);});
+    document.querySelectorAll(".view").forEach(function(v){
+      v.classList.toggle("on",v.id==="view-"+b.getAttribute("data-view")); });
+    window.scrollTo(0,0);
+  });
+});
+
+/* ---------- 啟動 ---------- */
+renderHeader(); renderWhales(); renderLive(); renderSentiment(); renderHalving();
+refreshAll(); pollMempool();
+setInterval(pollMempool,8000);
+setInterval(function(){
+  fetchText("https://mempool.space/api/blocks/tip/height",12000).then(function(h){
+    var n=parseInt(h,10);
+    if(n>state.height){ state.height=n; state.heightAt=Date.now();
+      renderHeader(); renderHalving(); }
+  }).catch(function(){});
+},60000);
+</script>
+</body>
+</html>
